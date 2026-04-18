@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ular Tangga Gotong Royong Multiplayer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+* { font-family: 'Fredoka', sans-serif; }
+html, body { height: 100%; margin: 0; overflow: auto; }
+
+.board-cell {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: clamp(10px, 2vw, 18px);
+  transition: all 0.3s;
+  border: 2px solid rgba(255,255,255,0.3);
+  cursor: default;
+}
+.board-cell.highlight {
+  animation: cellPulse 0.5s ease;
+  box-shadow: 0 0 20px rgba(255,255,0,0.8);
+  z-index: 5;
+}
+@keyframes cellPulse {
+  0%,100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+.pion {
+  position: absolute;
+  font-size: clamp(16px, 3vw, 28px);
+  z-index: 10;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.3));
+}
+.dice-face {
+  width: 80px; height: 80px;
+  background: white;
+  border-radius: 14px;
+  display: grid;
+  padding: 12px;
+  box-shadow: 4px 4px 0 rgba(0,0,0,0.15);
+  border: 3px solid #e2a800;
+}
+.dot {
+  width: 14px; height: 14px;
+  background: #d32f2f;
+  border-radius: 50%;
+  align-self: center;
+  justify-self: center;
+}
+@keyframes diceRoll {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(90deg) scale(0.8); }
+  50% { transform: rotate(180deg) scale(1.1); }
+  75% { transform: rotate(270deg) scale(0.9); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+.dice-rolling { animation: diceRoll 0.15s linear infinite; }
+@keyframes snakeWiggle {
+  0%,100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes ladderGlow {
+  0%,100% { filter: brightness(1); }
+  50% { filter: brightness(1.4); }
+}
+.snake-indicator { animation: snakeWiggle 0.8s ease-in-out infinite; display: inline-block; }
+.ladder-indicator { animation: ladderGlow 1s ease-in-out infinite; display: inline-block; }
+.modal-overlay {
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(4px);
+}
+@keyframes slideUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.modal-content { animation: slideUp 0.3s ease; }
+@keyframes confetti {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(-100px) rotate(720deg); opacity: 0; }
+}
+.confetti-piece {
+  position: absolute;
+  width: 8px; height: 8px;
+  border-radius: 2px;
+  animation: confetti 1s ease forwards;
+}
+.btn-roll {
+  background: linear-gradient(135deg, #ff6b35, #ff3d00);
+  transition: all 0.2s;
+}
+.btn-roll:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255,61,0,0.4);
+}
+.btn-roll:disabled { opacity: 0.5; cursor: not-allowed; }
+.option-btn {
+  transition: all 0.15s;
+  border: 3px solid #ddd;
+}
+.option-btn:hover { transform: translateY(-2px); border-color: #4fc3f7; }
+.option-btn.correct { border-color: #4caf50; background: #e8f5e9; }
+.option-btn.wrong { border-color: #f44336; background: #ffebee; }
+.score-badge {
+  background: linear-gradient(135deg, #ffd54f, #ffb300);
+  color: #5d4037;
+}
+.game-board-bg {
+  background: linear-gradient(135deg, #e8f5e9, #b2dfdb, #e0f2f1);
+  border: 4px solid #00897b;
+  border-radius: 16px;
+  padding: 8px;
+}
+.cell-snake { background: linear-gradient(135deg, #ffcdd2, #ef9a9a) !important; }
+.cell-ladder { background: linear-gradient(135deg, #c8e6c9, #a5d6a7) !important; }
+.cell-question { background: linear-gradient(135deg, #fff9c4, #fff176) !important; }
+.cell-start { background: linear-gradient(135deg, #b3e5fc, #81d4fa) !important; }
+.cell-finish { background: linear-gradient(135deg, #f8bbd0, #f48fb1) !important; }
+.cell-normal { background: linear-gradient(135deg, #ffffff, #f5f5f5); }
+@keyframes bounce {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.pion-active { animation: bounce 0.6s ease infinite; }
+.player-card {
+  border-left: 4px solid #999;
+  transition: all 0.2s;
+}
+.player-card.active {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  background: #fff9e6 !important;
+}
+.player-card.finished {
+  opacity: 0.6;
+  background: #f5f5f5 !important;
+}
+</style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full" style="background: linear-gradient(135deg, #1a237e, #0d47a1, #00695c); overflow: auto;">
+  <div id="app" class="w-full min-h-full flex flex-col items-center p-3 gap-3">
+   <!-- Title -->
+   <div class="text-center">
+    <h1 id="gameTitle" class="text-2xl md:text-3xl font-bold text-white drop-shadow-lg">🏘️ Ular Tangga Gotong Royong</h1>
+    <p class="text-emerald-200 text-sm mt-1">👥 Permainan Multiplayer 5 Pemain</p>
+   </div><!-- Start Screen -->
+   <div id="startScreen" class="flex flex-col items-center gap-4 mt-4">
+    <div class="bg-white/95 rounded-2xl p-6 max-w-2xl text-center shadow-2xl">
+     <div class="text-6xl mb-3">
+      🎲🏘️
+     </div>
+     <h2 class="text-xl font-bold text-teal-800 mb-2">Selamat Datang! 👋</h2>
+     <p class="text-gray-600 text-sm mb-4">Ayo belajar tentang <strong>Gotong Royong</strong> sambil bermain bersama 5 pemain! 👥 Lempar dadu, jawab soal, dan raih skor tertinggi!</p>
+     <div class="text-left text-sm bg-teal-50 rounded-xl p-4 mb-4 space-y-1">
+      <p>🎯 <strong>Aturan:</strong></p>
+      <p>• Pemain bergantian melempar dadu 🎲</p>
+      <p>• Jawab soal di kotak ❓</p>
+      <p>• 🪜 Tangga = Naik!</p>
+      <p>• 🐍 Ular = Turun!</p>
+      <p>• Capai kotak 30 lebih dulu untuk menang! 🏆</p>
+     </div>
+     <div class="mb-4 space-y-2 max-h-48 overflow-y-auto">
+      <label class="text-sm font-semibold text-gray-700 block">👥 Pilih Pion untuk Setiap Pemain:</label>
+      <div id="playerSetup" class="space-y-2 text-left"></div>
+     </div><button onclick="startGame()" class="btn-roll text-white font-bold py-3 px-8 rounded-xl text-lg shadow-lg w-full">🎮 Mulai Bermain!</button>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="gameScreen" class="hidden w-full max-w-6xl flex flex-col lg:flex-row gap-3">
+    <!-- Board -->
+    <div class="flex-1">
+     <div class="game-board-bg">
+      <div id="board" class="grid grid-cols-6 gap-1 relative"></div>
+     </div>
+    </div><!-- Right Panel: Players & Controls -->
+    <div class="w-full lg:w-80 flex flex-col gap-3">
+     <!-- Current Player Highlight -->
+     <div id="playersList" class="space-y-2 max-h-64 overflow-y-auto"></div><!-- Dice & Controls -->
+     <div class="bg-white/95 rounded-xl p-4 shadow-lg flex flex-col items-center gap-3">
+      <div id="diceContainer" class="dice-face grid-cols-3 grid-rows-3"></div><button id="rollBtn" onclick="rollDice()" class="btn-roll text-white font-bold py-3 px-6 rounded-xl w-full text-lg shadow-lg">🎲 Lempar Dadu!</button>
+     </div><!-- Message Box -->
+     <div id="messageBox" class="bg-white/95 rounded-xl p-3 shadow-lg text-center text-sm hidden">
+      <span id="messageText"></span>
+     </div><!-- Sound Toggle --> <button onclick="toggleSound()" id="soundBtn" class="bg-white/90 rounded-xl p-2 text-center text-sm shadow font-semibold text-gray-700 hover:bg-white transition">🔊 Suara: ON</button>
+    </div>
+   </div><!-- Question Modal -->
+   <div id="questionModal" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+    <div class="modal-content bg-white rounded-2xl p-5 max-w-lg w-full shadow-2xl">
+     <div class="text-center mb-3">
+      <span class="text-3xl">❓</span>
+      <h3 class="text-lg font-bold text-teal-800">Soal Gotong Royong</h3>
+      <p id="playerTurnLabel" class="text-sm text-gray-600 mt-1"></p>
+     </div>
+     <p id="questionText" class="text-base font-semibold text-gray-800 mb-4 text-center"></p>
+     <div id="optionsContainer" class="space-y-2"></div>
+     <div id="answerFeedback" class="hidden mt-3 text-center font-bold text-lg rounded-xl p-3"></div>
+    </div>
+   </div><!-- End Screen -->
+   <div id="endScreen" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+    <div class="modal-content bg-white rounded-2xl p-6 max-w-2xl w-full shadow-2xl text-center max-h-96 overflow-y-auto">
+     <div class="text-6xl mb-2">
+      🏆🎉
+     </div>
+     <h2 class="text-2xl font-bold text-teal-800 mb-3">Permainan Selesai!</h2>
+     <div id="endStats" class="space-y-3 mb-4 text-left bg-teal-50 rounded-xl p-4"></div><button onclick="resetGame()" class="btn-roll text-white font-bold py-3 px-8 rounded-xl text-lg shadow-lg w-full">🔄 Main Lagi</button>
+    </div>
+   </div>
+  </div>
+  <script>
+// ─── CONFIG ───
+const defaultConfig = {
+  game_title: 'Ular Tangga Gotong Royong',
+  finish_bonus_label: 'Bonus Finish!',
+  background_color: '#1a237e',
+  surface_color: '#ffffff',
+  text_color: '#004d40',
+  primary_action_color: '#ff3d00',
+  secondary_action_color: '#00897b',
+  player_1_name: 'Pemain 1',
+  player_2_name: 'Pemain 2',
+  player_3_name: 'Pemain 3',
+  player_4_name: 'Pemain 4',
+  player_5_name: 'Pemain 5'
+};
+
+const PIONS = ['👦','👧','🧒','👶','🧒🏽'];
+const PLAYER_COLORS = ['#ff6b6b','#4ecdc4','#ffe66d','#a29bfe','#fd79a8'];
+const TOTAL_CELLS = 30;
+const COLS = 6;
+const ROWS = 5;
+const NUM_PLAYERS = 5;
+
+const questions = [
+  { q:"Gotong royong artinya…", o:["Bekerja sendiri","Bekerja sama","Bermain sendiri","Belajar sendiri"], a:1 },
+  { q:"Contoh gotong royong di sekolah adalah…", o:["Menyontek","Piket kelas bersama","Bermain sendiri","Tidur di kelas"], a:1 },
+  { q:"Manfaat gotong royong adalah…", o:["Pekerjaan lebih lama","Pekerjaan lebih ringan","Tidak selesai","Membuat ribut"], a:1 },
+  { q:"Sikap yang harus dimiliki saat gotong royong…", o:["Malas","Egois","Kerja sama","Marah"], a:2 },
+  { q:"Gotong royong mencerminkan sila ke… Pancasila", o:["1","2","3","5"], a:2 },
+  { q:"Jika teman kesulitan, kita harus…", o:["Diam","Menertawakan","Membantu","Menghindar"], a:2 },
+  { q:"Contoh gotong royong di rumah…", o:["Main HP","Membersihkan rumah bersama","Tidur","Menonton TV"], a:1 },
+  { q:"Gotong royong membuat kita menjadi…", o:["Individualis","Acuh","Kompak","Malas"], a:2 },
+  { q:"Jika tidak ada gotong royong, maka…", o:["Semua cepat selesai","Pekerjaan berat","Lebih mudah","Menyenangkan"], a:1 },
+  { q:"Sikap tidak gotong royong adalah…", o:["Membantu teman","Kerja sama","Egois","Peduli"], a:2 }
+];
+
+// ─── STATE ───
+let playerStates = []; // Array of {position, score, correctCount, wrongCount, name}
+let currentPlayerIdx = 0;
+let isMoving = false;
+let soundOn = true;
+let ladders = {};
+let snakes = {};
+let questionCells = new Set();
+let usedQuestions = [];
+let audioCtx = null;
+let bgOsc = null;
+let bgGain = null;
+let gameFinished = [false, false, false, false, false];
+
+// ─── AUDIO ───
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTone(freq, dur, type='square', vol=0.08) {
+  if (!soundOn) return;
+  try {
+    const ctx = getAudioCtx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
+  } catch(e) {}
+}
+
+function playDiceSound() { playTone(300, 0.08); setTimeout(()=>playTone(400,0.08),80); setTimeout(()=>playTone(500,0.08),160); }
+function playStepSound() { playTone(600, 0.06, 'sine', 0.06); }
+function playCorrectSound() { playTone(523,0.15,'sine',0.1); setTimeout(()=>playTone(659,0.15,'sine',0.1),150); setTimeout(()=>playTone(784,0.3,'sine',0.1),300); }
+function playWrongSound() { playTone(200,0.3,'sawtooth',0.06); }
+function playLadderSound() { [400,500,600,700,800].forEach((f,i)=>setTimeout(()=>playTone(f,0.1,'sine',0.08),i*80)); }
+function playSnakeSound() { [600,500,400,300,200].forEach((f,i)=>setTimeout(()=>playTone(f,0.1,'sawtooth',0.05),i*80)); }
+function playWinSound() { [523,587,659,698,784,880,988,1047].forEach((f,i)=>setTimeout(()=>playTone(f,0.2,'sine',0.08),i*120)); }
+
+function startBgMusic() {
+  if (!soundOn) return;
+  try {
+    const ctx = getAudioCtx();
+    bgGain = ctx.createGain();
+    bgGain.gain.value = 0.02;
+    bgGain.connect(ctx.destination);
+    const notes = [262,294,330,349,392,349,330,294];
+    let noteIdx = 0;
+    function playNext() {
+      if (!soundOn || !bgGain) return;
+      bgOsc = ctx.createOscillator();
+      bgOsc.type = 'sine';
+      bgOsc.frequency.value = notes[noteIdx % notes.length];
+      bgOsc.connect(bgGain);
+      bgOsc.start();
+      bgOsc.stop(ctx.currentTime + 0.35);
+      noteIdx++;
+      bgOsc.onended = () => { if (soundOn) setTimeout(playNext, 100); };
+    }
+    playNext();
+  } catch(e) {}
+}
+
+function stopBgMusic() {
+  try { if (bgOsc) bgOsc.stop(); } catch(e) {}
+  bgOsc = null; bgGain = null;
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById('soundBtn').textContent = soundOn ? '🔊 Suara: ON' : '🔇 Suara: OFF';
+  if (soundOn) startBgMusic(); else stopBgMusic();
+}
+
+// ─── BOARD GENERATION ───
+function generateBoard() {
+  // Randomize ladders (4 ladders)
+  ladders = {};
+  const ladderStarts = [];
+  while (ladderStarts.length < 4) {
+    const s = Math.floor(Math.random() * 20) + 2; // 2-21
+    const e = s + Math.floor(Math.random() * 8) + 3; // 3-10 cells up
+    if (e <= 29 && !ladderStarts.includes(s) && !Object.values(ladders).includes(e)) {
+      ladders[s] = e;
+      ladderStarts.push(s);
+    }
+  }
+  // Randomize snakes (4 snakes)
+  snakes = {};
+  const snakeStarts = [];
+  while (snakeStarts.length < 4) {
+    const s = Math.floor(Math.random() * 18) + 10; // 10-27
+    const e = s - Math.floor(Math.random() * 7) - 2; // 2-8 cells down
+    if (e >= 2 && !snakeStarts.includes(s) && !Object.values(snakes).includes(e) && !ladders[s] && !ladders[e]) {
+      snakes[s] = e;
+      snakeStarts.push(s);
+    }
+  }
+  // ALL cells have questions (except start 1 and finish 30)
+  questionCells.clear();
+  for (let i = 2; i < 30; i++) {
+    questionCells.add(i);
+  }
+}
+
+function cellNumToGridPos(num) {
+  // num 1-30, bottom-left is row 4 col 0
+  const idx = num - 1;
+  const row = ROWS - 1 - Math.floor(idx / COLS);
+  const colInRow = idx % COLS;
+  const actualRow = Math.floor(idx / COLS);
+  const col = (actualRow % 2 === 0) ? colInRow : (COLS - 1 - colInRow);
+  return { row, col };
+}
+
+function renderBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  const cellElements = {};
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const actualRow = ROWS - 1 - r;
+      const num = (actualRow % 2 === 0) ? (actualRow * COLS + c + 1) : (actualRow * COLS + (COLS - 1 - c) + 1);
+      const cell = document.createElement('div');
+      cell.className = 'board-cell cell-normal';
+      cell.id = 'cell-' + num;
+      cell.dataset.num = num;
+
+      let icon = '';
+      if (num === 1) { cell.className = 'board-cell cell-start'; icon = '🏁'; }
+      else if (num === 30) { cell.className = 'board-cell cell-finish'; icon = '🏆'; }
+      else if (ladders[num]) { cell.className = 'board-cell cell-ladder'; icon = '<span class="ladder-indicator">🪜</span>'; }
+      else if (snakes[num]) { cell.className = 'board-cell cell-snake'; icon = '<span class="snake-indicator">🐍</span>'; }
+      else if (questionCells.has(num)) { cell.className = 'board-cell cell-question'; icon = '❓'; }
+
+      cell.innerHTML = `<div class="flex flex-col items-center leading-tight"><span class="text-xs opacity-60">${num}</span><span class="text-sm">${icon}</span></div>`;
+      board.appendChild(cell);
+      cellElements[num] = cell;
+    }
+  }
+  // Add pion elements for all 5 players
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    const pionEl = document.createElement('div');
+    pionEl.id = 'pion-' + i;
+    pionEl.className = 'pion';
+    pionEl.textContent = PIONS[i];
+    pionEl.style.display = 'none';
+    board.appendChild(pionEl);
+  }
+}
+
+function updatePionPosition(pos) {
+  const pionEl = document.getElementById('pion-' + currentPlayerIdx);
+  if (pos < 1) { pionEl.style.display = 'none'; return; }
+  pionEl.style.display = 'block';
+  const cell = document.getElementById('cell-' + pos);
+  if (!cell) return;
+  const board = document.getElementById('board');
+  const bRect = board.getBoundingClientRect();
+  const cRect = cell.getBoundingClientRect();
+  pionEl.style.left = (cRect.left - bRect.left + cRect.width/2 - 14) + 'px';
+  pionEl.style.top = (cRect.top - bRect.top + 2) + 'px';
+}
+
+function highlightCell(num) {
+  const cell = document.getElementById('cell-' + num);
+  if (cell) { cell.classList.add('highlight'); setTimeout(() => cell.classList.remove('highlight'), 600); }
+}
+
+// ─── DICE ───
+function renderDice(val) {
+  const d = document.getElementById('diceContainer');
+  const layouts = {
+    1: [0,0,0,0,1,0,0,0,0],
+    2: [0,0,1,0,0,0,1,0,0],
+    3: [0,0,1,0,1,0,1,0,0],
+    4: [1,0,1,0,0,0,1,0,1],
+    5: [1,0,1,0,1,0,1,0,1],
+    6: [1,0,1,1,0,1,1,0,1]
+  };
+  d.style.gridTemplateColumns = 'repeat(3,1fr)';
+  d.style.gridTemplateRows = 'repeat(3,1fr)';
+  d.innerHTML = layouts[val].map(v => v ? '<div class="dot"></div>' : '<div></div>').join('');
+}
+
+async function rollDice() {
+  if (isMoving) return;
+  isMoving = true;
+  const btn = document.getElementById('rollBtn');
+  btn.disabled = true;
+  const dc = document.getElementById('diceContainer');
+
+  // Animate dice
+  dc.classList.add('dice-rolling');
+  playDiceSound();
+  for (let i = 0; i < 10; i++) {
+    renderDice(Math.floor(Math.random()*6)+1);
+    await sleep(80);
+  }
+  dc.classList.remove('dice-rolling');
+
+  const result = Math.floor(Math.random()*6)+1;
+  renderDice(result);
+  showMessage(`🎲 Dadu: ${result}!`);
+
+  await sleep(400);
+  await movePion(result);
+}
+
+async function movePion(steps) {
+  const player = playerStates[currentPlayerIdx];
+  let target = player.position + steps;
+  if (target > TOTAL_CELLS) target = TOTAL_CELLS;
+
+  for (let i = player.position + 1; i <= target; i++) {
+    player.position = i;
+    updatePionPosition(player.position);
+    highlightCell(player.position);
+    playStepSound();
+    updatePlayersList();
+    await sleep(350);
+  }
+  player.position = target;
+
+  // Check finish
+  if (player.position >= TOTAL_CELLS) {
+    player.score += 20;
+    gameFinished[currentPlayerIdx] = true;
+    updatePlayersList();
+    showMessage(`🏆 ${defaultConfig.finish_bonus_label} +20 poin!`);
+    playWinSound();
+    await sleep(1500);
+    
+    // Check if all players finished
+    if (gameFinished.every(f => f)) { endGame(); }
+    else { nextPlayer(); }
+    return;
+  }
+
+  // Check ladder
+  if (ladders[player.position]) {
+    showMessage(`🪜 Tangga! Naik ke kotak ${ladders[player.position]}!`);
+    playLadderSound();
+    await sleep(800);
+    const dest = ladders[player.position];
+    for (let i = player.position + 1; i <= dest; i++) {
+      player.position = i;
+      updatePionPosition(player.position);
+      await sleep(100);
+    }
+    player.position = dest;
+    highlightCell(player.position);
+    updatePlayersList();
+    await sleep(400);
+  }
+
+  // Check snake
+  if (snakes[player.position]) {
+    showMessage(`🐍 Ular! Turun ke kotak ${snakes[player.position]}!`);
+    playSnakeSound();
+    await sleep(800);
+    const dest = snakes[player.position];
+    for (let i = player.position - 1; i >= dest; i--) {
+      player.position = i;
+      updatePionPosition(player.position);
+      await sleep(100);
+    }
+    player.position = dest;
+    highlightCell(player.position);
+    updatePlayersList();
+    await sleep(400);
+  }
+
+  // Check question
+  if (questionCells.has(player.position)) {
+    await sleep(300);
+    showQuestion();
+    return;
+  }
+
+  finishTurn();
+}
+
+function finishTurn() {
+  isMoving = false;
+  document.getElementById('rollBtn').disabled = false;
+  // Remove active bounce
+  const p = document.getElementById('pion');
+  if (p) { p.classList.remove('pion-active'); p.classList.add('pion-active'); }
+}
+
+// ─── QUESTIONS ───
+function getRandomQuestion() {
+  if (usedQuestions.length >= questions.length) usedQuestions = [];
+  let idx;
+  do { idx = Math.floor(Math.random() * questions.length); } while (usedQuestions.includes(idx));
+  usedQuestions.push(idx);
+  return questions[idx];
+}
+
+function showQuestion() {
+  const q = getRandomQuestion();
+  const player = playerStates[currentPlayerIdx];
+  document.getElementById('playerTurnLabel').textContent = `${PIONS[currentPlayerIdx]} ${player.name}`;
+  document.getElementById('questionText').textContent = q.q;
+  const opts = document.getElementById('optionsContainer');
+  const fb = document.getElementById('answerFeedback');
+  fb.classList.add('hidden');
+  opts.innerHTML = '';
+  const labels = ['A','B','C','D'];
+  q.o.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn w-full text-left p-3 rounded-xl font-semibold bg-white';
+    btn.innerHTML = `<span class="text-teal-600 mr-2">${labels[i]}.</span> ${opt}`;
+    btn.onclick = () => answerQuestion(i, q.a, btn, opts);
+    opts.appendChild(btn);
+  });
+  document.getElementById('questionModal').classList.remove('hidden');
+}
+
+async function answerQuestion(selected, correct, btn, container) {
+  [...container.children].forEach(b => { b.onclick = null; b.style.pointerEvents = 'none'; });
+  const fb = document.getElementById('answerFeedback');
+  const player = playerStates[currentPlayerIdx];
+
+  if (selected === correct) {
+    btn.classList.add('correct');
+    fb.textContent = '✅ Benar! +10 Poin!';
+    fb.className = 'mt-3 text-center font-bold text-lg rounded-xl p-3 bg-green-100 text-green-700';
+    player.score += 10;
+    player.correctCount++;
+    playCorrectSound();
+  } else {
+    btn.classList.add('wrong');
+    [...container.children][correct].classList.add('correct');
+    fb.textContent = '❌ Salah! Turun 1 langkah.';
+    fb.className = 'mt-3 text-center font-bold text-lg rounded-xl p-3 bg-red-100 text-red-700';
+    player.wrongCount++;
+    playWrongSound();
+    if (player.position > 1) player.position--;
+  }
+  fb.classList.remove('hidden');
+  updatePlayersList();
+
+  await sleep(1800);
+  document.getElementById('questionModal').classList.add('hidden');
+  updatePionPosition(player.position);
+  updatePlayersList();
+  finishTurn();
+}
+
+// ─── HUD ───
+function updatePlayersList() {
+  const list = document.getElementById('playersList');
+  list.innerHTML = '';
+  playerStates.forEach((player, idx) => {
+    const card = document.createElement('div');
+    card.className = `player-card bg-white/90 rounded-xl p-3 shadow ${idx === currentPlayerIdx ? 'active' : ''} ${gameFinished[idx] ? 'finished' : ''}`;
+    card.style.borderLeftColor = PLAYER_COLORS[idx];
+    card.innerHTML = `
+      <div class="flex items-center gap-2 mb-1">
+        <span class="text-2xl">${PIONS[idx]}</span>
+        <div class="flex-1">
+          <div class="font-bold text-sm text-gray-800">${player.name}</div>
+          <div class="text-xs text-gray-500">Kotak ${player.position}/30</div>
+        </div>
+        ${gameFinished[idx] ? '<span class="text-lg">🏆</span>' : ''}
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="font-bold text-lg" style="color: ${PLAYER_COLORS[idx]}">${player.score}</span>
+        <div class="flex-1 bg-gray-200 rounded-full h-1.5">
+          <div class="bg-teal-500 h-1.5 rounded-full transition-all" style="width:${player.position / TOTAL_CELLS * 100}%"></div>
+        </div>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function showMessage(msg) {
+  const box = document.getElementById('messageBox');
+  document.getElementById('messageText').innerHTML = msg;
+  box.classList.remove('hidden');
+  setTimeout(() => box.classList.add('hidden'), 2500);
+}
+
+// ─── GAME FLOW ───
+function initPlayerSetup() {
+  const ps = document.getElementById('playerSetup');
+  ps.innerHTML = '';
+  const playerNames = [defaultConfig.player_1_name, defaultConfig.player_2_name, defaultConfig.player_3_name, defaultConfig.player_4_name, defaultConfig.player_5_name];
+  
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2';
+    row.innerHTML = `
+      <span class="text-2xl">${PIONS[i]}</span>
+      <input type="text" id="playerName${i}" class="flex-1 px-2 py-1 border border-gray-300 rounded text-sm" value="${playerNames[i]}" placeholder="Pemain ${i+1}">
+    `;
+    ps.appendChild(row);
+  }
+}
+
+function startGame() {
+  // Capture player names
+  const playerNames = [];
+  for (let i = 0; i < NUM_PLAYERS; i++) {
+    playerNames.push(document.getElementById(`playerName${i}`).value || `Pemain ${i+1}`);
+  }
+  
+  generateBoard();
+  renderBoard();
+  
+  playerStates = playerNames.map((name, i) => ({
+    position: 0,
+    score: 0,
+    correctCount: 0,
+    wrongCount: 0,
+    name: name
+  }));
+  
+  currentPlayerIdx = 0;
+  usedQuestions = [];
+  gameFinished = [false, false, false, false, false];
+  isMoving = false;
+  
+  updatePlayersList();
+  renderDice(1);
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('gameScreen').classList.remove('hidden');
+  startBgMusic();
+  
+  setTimeout(() => {
+    playerStates.forEach((p, i) => { p.position = 1; });
+    updatePlayersList();
+    playerStates.forEach((p, i) => {
+      const pionEl = document.getElementById('pion-' + i);
+      pionEl.style.display = 'block';
+      updatePionPositionDirect(1, i);
+      highlightCell(1);
+    });
+  }, 300);
+}
+
+function updatePionPositionDirect(pos, playerIdx) {
+  const pionEl = document.getElementById('pion-' + playerIdx);
+  if (pos < 1) { pionEl.style.display = 'none'; return; }
+  pionEl.style.display = 'block';
+  const cell = document.getElementById('cell-' + pos);
+  if (!cell) return;
+  const board = document.getElementById('board');
+  const bRect = board.getBoundingClientRect();
+  const cRect = cell.getBoundingClientRect();
+  pionEl.style.left = (cRect.left - bRect.left + cRect.width/2 - 14) + 'px';
+  pionEl.style.top = (cRect.top - bRect.top + 2) + 'px';
+}
+
+function nextPlayer() {
+  // Find next non-finished player
+  let nextIdx = (currentPlayerIdx + 1) % NUM_PLAYERS;
+  while (gameFinished[nextIdx] && !gameFinished.every(f => f)) {
+    nextIdx = (nextIdx + 1) % NUM_PLAYERS;
+  }
+  currentPlayerIdx = nextIdx;
+  isMoving = false;
+  document.getElementById('rollBtn').disabled = false;
+  updatePlayersList();
+}
+
+function finishTurn() {
+  isMoving = false;
+  document.getElementById('rollBtn').disabled = false;
+  nextPlayer();
+}
+
+function endGame() {
+  stopBgMusic();
+  const stats = document.getElementById('endStats');
+  stats.innerHTML = '';
+  
+  // Sort by score
+  const sorted = playerStates.map((p, i) => ({...p, idx: i})).sort((a, b) => b.score - a.score);
+  
+  sorted.forEach((player, rank) => {
+    let medal = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][rank] || '';
+    let category = '';
+    if (player.score >= 90) category = '⭐ Sangat Baik';
+    else if (player.score >= 70) category = '👍 Baik';
+    else if (player.score >= 50) category = '🙂 Cukup';
+    else category = '🔁 Perlu belajar lagi';
+    
+    const div = document.createElement('div');
+    div.className = 'flex justify-between items-center p-2 bg-white/50 rounded-lg';
+    div.innerHTML = `
+      <span>${medal} ${player.name}</span>
+      <div class="text-right">
+        <div class="font-bold">${player.score} poin</div>
+        <div class="text-xs text-gray-600">✅ ${player.correctCount} | ❌ ${player.wrongCount}</div>
+      </div>
+    `;
+    stats.appendChild(div);
+  });
+  
+  document.getElementById('endScreen').classList.remove('hidden');
+  playWinSound();
+}
+
+function resetGame() {
+  document.getElementById('endScreen').classList.add('hidden');
+  document.getElementById('gameScreen').classList.add('hidden');
+  document.getElementById('startScreen').classList.remove('hidden');
+  initPlayerSetup();
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─── ELEMENT SDK ───
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => {
+    const t = document.getElementById('gameTitle');
+    if (t) t.textContent = '🏘️ ' + (config.game_title || defaultConfig.game_title);
+    document.body.style.background = `linear-gradient(135deg, ${config.background_color || defaultConfig.background_color}, #0d47a1, #00695c)`;
+    
+    // Update player names if they exist
+    for (let i = 0; i < NUM_PLAYERS; i++) {
+      const input = document.getElementById(`playerName${i}`);
+      if (input) {
+        const key = `player_${i+1}_name`;
+        input.value = config[key] || defaultConfig[key];
+      }
+    }
+  },
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: v => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); }},
+      { get: () => config.surface_color || defaultConfig.surface_color, set: v => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }},
+      { get: () => config.text_color || defaultConfig.text_color, set: v => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); }},
+      { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: v => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); }},
+      { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: v => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); }}
+    ],
+    borderables: [],
+    fontEditable: {
+      get: () => config.font_family || 'Fredoka',
+      set: v => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+    },
+    fontSizeable: {
+      get: () => config.font_size || 16,
+      set: v => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+    }
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ['game_title', config.game_title || defaultConfig.game_title],
+    ['player_1_name', config.player_1_name || defaultConfig.player_1_name],
+    ['player_2_name', config.player_2_name || defaultConfig.player_2_name],
+    ['player_3_name', config.player_3_name || defaultConfig.player_3_name],
+    ['player_4_name', config.player_4_name || defaultConfig.player_4_name],
+    ['player_5_name', config.player_5_name || defaultConfig.player_5_name],
+    ['finish_bonus_label', config.finish_bonus_label || defaultConfig.finish_bonus_label]
+  ])
+});
+
+// ─── INIT ───
+initPlayerSetup();
+renderDice(1);
+lucide.createIcons();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9ee2fb26505fc4d2',t:'MTc3NjUwODA4OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
